@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T14:43:04.687Z",
+  "title": "Design system for Nikola Limpet's portfolio",
+  "extensions": {
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Sets the hero headline."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sets running text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lamplit-panel",
+        "value": "0 28px 60px -30px rgb(3 5 16 / 0.85)",
+        "purpose": "Gives the experience and contact panels depth beneath the top light."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Eases UI transitions."
+      },
+      {
+        "name": "parallax-resume",
+        "value": "350ms",
+        "purpose": "Restores scroll offsets and sprite rotation after pause using a cubic ease-out."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-stage",
+        "value": "640px"
+      },
+      {
+        "name": "single-column-work",
+        "value": "860px"
+      },
+      {
+        "name": "stacked-contact",
+        "value": "1100px"
+      },
+      {
+        "name": "wide-body-type",
+        "value": "1700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Takes the visitor to a principal action.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Explore my work</button>",
+      "css": ".ds-primary { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 10px; font: 600 1.1875rem 'Source Serif 4', Georgia, serif; border: 0; background: var(--amber, #f6b350); color: var(--amber-ink, #1d1404); box-shadow: 0 10px 24px -12px rgb(3 5 16 / 0.8); } .ds-primary:hover { background: var(--amber-hi, #ffcd7a); } .ds-primary:focus-visible { outline: 2px solid var(--amber-hi, #ffcd7a); outline-offset: 4px; }"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Sits beside the amber button when a second action is useful.",
+      "html": "<button class=\"ds-outline\" type=\"button\">Get in touch</button>",
+      "css": ".ds-outline { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 10px; font: 600 1.1875rem 'Source Serif 4', Georgia, serif; background: transparent; border: 1.5px solid var(--star, #f4f6fb); color: var(--star, #f4f6fb); } .ds-outline:hover { border-color: var(--amber-hi, #ffcd7a); color: var(--amber-hi, #ffcd7a); } .ds-outline:focus-visible { outline: 2px solid var(--amber-hi, #ffcd7a); outline-offset: 4px; }"
+    },
+    {
+      "name": "Contact field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labels a form field above its dark inset surface.",
+      "html": "<label class=\"ds-label\">Your name<input class=\"ds-input\" placeholder=\"Your full name\"></label>",
+      "css": ".ds-label { display: grid; gap: 8px; color: var(--star, #f4f6fb); font-weight: 600; } .ds-input { box-sizing: border-box; width: 100%; min-height: 50px; padding: 12px 14px; background: var(--deep, #0b1026); color: var(--star, #f4f6fb); border: 1px solid var(--line-strong, rgb(214 220 244 / 0.5)); border-radius: 10px; font: inherit; font-weight: 400; } .ds-input::placeholder { color: #a3abcd; } .ds-input:focus { outline: none; border-color: var(--amber, #f6b350); box-shadow: 0 0 0 3px rgb(246 179 80 / 0.25); }"
+    },
+    {
+      "name": "Desktop navigation",
+      "kind": "nav",
+      "description": "Pairs section links with an amber contact pill.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><a href=\"#projects\">Work</a><a href=\"#about\">About</a><a class=\"ds-contact\" href=\"#contact\">Let's talk</a></nav>",
+      "css": ".ds-nav { display: flex; gap: clamp(28px, 3vw, 46px); font: 500 1.3rem 'Source Serif 4', Georgia, serif; } .ds-nav a { display: inline-flex; align-items: center; min-height: 48px; color: var(--star, #f4f6fb); text-decoration: none; } .ds-nav a:hover { color: var(--amber-hi, #ffcd7a); } .ds-nav a:focus-visible { outline: 2px solid var(--amber-hi, #ffcd7a); outline-offset: 4px; } .ds-nav .ds-contact { padding: 0 24px; border-radius: 999px; background: var(--amber, #f6b350); color: var(--amber-ink, #1d1404); font-weight: 600; } .ds-nav .ds-contact:hover { background: var(--amber-hi, #ffcd7a); }"
+    },
+    {
+      "name": "Active work filter",
+      "kind": "chip",
+      "refersTo": "filter-current",
+      "description": "Uses an amber fill and a pressed state for the active category.",
+      "html": "<button class=\"ds-filter\" type=\"button\" aria-pressed=\"true\">All work <span>04</span></button>",
+      "css": ".ds-filter { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; background: var(--amber, #f6b350); color: var(--amber-ink, #1d1404); border: 1px solid var(--amber, #f6b350); border-radius: 999px; font: 400 1.05rem 'Source Serif 4', Georgia, serif; } .ds-filter span { font-variant-numeric: tabular-nums; } .ds-filter:focus-visible { outline: 2px solid var(--amber-hi, #ffcd7a); outline-offset: 4px; }"
+    },
+    {
+      "name": "Lamplit panel",
+      "kind": "card",
+      "refersTo": "lamplit-panel",
+      "description": "Lights the top edge of the experience and contact panels.",
+      "html": "<div class=\"ds-panel\">Experience</div>",
+      "css": ".ds-panel { padding: 22px; border-radius: 18px; color: var(--star, #f4f6fb); background: radial-gradient(120% 70% at 50% 0%, rgb(246 179 80 / 0.13), rgb(246 179 80 / 0) 70%), rgb(17 19 40 / 0.88); border: 1px solid rgb(246 179 80 / 0.24); box-shadow: 0 28px 60px -30px rgb(3 5 16 / 0.85), inset 0 1px 0 rgb(255 214 150 / 0.16); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A painted night over a cloud city, lit by the software running inside it.",
+    "overview": "The portfolio takes place over one night. The ridge holds the robot, courier corgi and server rack. A meteor lands on the rack like a deploy. Below the ridge, real project screenshots appear through lit building windows. The sky continues behind the constellations and the contact section before dawn at the river."
+  }
+}

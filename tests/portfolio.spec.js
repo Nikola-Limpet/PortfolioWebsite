@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const liveSceneEnabled = process.env.VITE_UNICORN_ANIMATION === "true";
-
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Never let automated checks deliver a real message.
@@ -19,16 +17,12 @@ test("portfolio content remains usable with reduced motion", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Selected work" }),
+    page.getByRole("heading", { name: "Selected projects" }),
   ).toBeVisible();
   await expect(page.locator("[data-scene-state='static']")).toBeVisible();
-  if (liveSceneEnabled) {
-    await expect(
-      page.getByRole("button", { name: "Reduced motion enabled" }),
-    ).toBeDisabled();
-  } else {
-    await expect(page.locator(".motion-control")).toHaveCount(0);
-  }
+  await expect(
+    page.getByRole("button", { name: "Reduced motion enabled" }),
+  ).toBeDisabled();
   await expect(page.locator(".project-entry")).toHaveCount(4);
   expect(
     await page.evaluate(
@@ -92,71 +86,120 @@ test("navigation and credentials are keyboard accessible", async ({
   ).toBeVisible();
   await page.getByText("Certifications", { exact: true }).click();
   await expect(
-    page.getByRole("link", { name: /AWS Solutions Architect/ }),
+    page
+      .locator("#certifications")
+      .getByRole("link", { name: /AWS Solutions Architect/ }),
   ).toBeVisible();
 });
 
-test("failed scene loading preserves the poster and navigation", async ({
+test("a failed canvas keeps the still night sky and navigation", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.route("**/unicornStudio.umd.js", (route) => route.abort());
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
   await page.goto("/");
+  await expect(page.locator("[data-scene-state='static']")).toBeVisible();
   await expect(
-    page.locator(
-      liveSceneEnabled
-        ? "[data-scene-state='fallback']"
-        : "[data-scene-state='static']",
-    ),
-  ).toBeVisible();
-  expect(
-    await page
-      .locator(".hero-poster")
-      .evaluate((img) => img.complete && img.naturalWidth > 0),
-  ).toBeTruthy();
+    page.getByRole("button", { name: "Still background" }),
+  ).toBeDisabled();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "still");
+  await expect
+    .poll(() =>
+      page
+        .locator(".night-sky-plate")
+        .evaluate((img) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
   await page.getByRole("link", { name: "Explore my work" }).click();
   await expect(page).toHaveURL(/#projects$/);
 });
 
-test("hero honors the animation setting and motion preferences", async ({
+test("night sky animates, pauses, and honors reduced motion", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  if (!liveSceneEnabled) {
-    await expect(page.locator("[data-scene-state='static']")).toBeVisible();
-    await expect(page.locator(".hero-canvas canvas")).toHaveCount(0);
-    await expect(page.locator("script[src*='unicornStudio']")).toHaveCount(0);
-    await expect(page.locator(".motion-control")).toHaveCount(0);
-    return;
-  }
-  await expect(page.locator("[data-scene-state='ready']")).toBeVisible({
-    timeout: 40_000,
-  });
-  await expect(page.locator(".hero-canvas canvas")).toBeVisible();
-  await expect(page.locator(".hero-canvas")).toHaveCSS("opacity", "1");
+  await expect(page.locator("[data-scene-state='ready']")).toBeVisible();
+  const canvas = page.locator(".night-sky-canvas");
+  await expect(canvas).toBeVisible();
+  const corgi = page.locator(".critter-corgi");
+  await expect
+    .poll(() => corgi.evaluate((el) => el.style.transform), { timeout: 3000 })
+    .not.toBe("");
   await page.getByRole("button", { name: "Pause animation" }).click();
   await expect(
     page.getByRole("button", { name: "Resume animation" }),
   ).toHaveAttribute("aria-pressed", "true");
-  const canvas = page.locator(".hero-canvas canvas");
-  const frame = await canvas.screenshot({
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "still");
+  const before = await canvas.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("paused-before.png"),
   });
-  await page.waitForTimeout(200);
-  expect(
-    frame.equals(
-      await canvas.screenshot({
-        animations: "disabled",
-        path: testInfo.outputPath("paused-after.png"),
-      }),
-    ),
-  ).toBeTruthy();
+  await page.waitForTimeout(250);
+  const after = await canvas.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("paused-after.png"),
+  });
+  expect(before.equals(after)).toBeTruthy();
+  await page.getByRole("button", { name: "Resume animation" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator("[data-scene-state='static']")).toBeVisible();
-  await expect(page.locator(".hero-canvas canvas")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Reduced motion enabled" }),
+  ).toBeDisabled();
+  const still = await corgi.evaluate((el) => el.style.transform);
+  await page.waitForTimeout(300);
+  expect(await corgi.evaluate((el) => el.style.transform)).toBe(still);
+});
+
+test("clicking the sky launches a meteor onto the server rack", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "pointer delight is desktop-first");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator("[data-scene-state='ready']")).toBeVisible();
+  await page.mouse.click(900, 140);
+  await expect(page.locator(".critter-rack")).toHaveClass(/is-deployed/, {
+    timeout: 4000,
+  });
+});
+
+test("resuming from a scrolled pause eases sprite rotation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto("/");
+
+  const pause = page.getByRole("button", { name: "Pause animation" });
+  await pause.evaluate((button) => button.click());
+  const witch = page.locator(".sprite-witch");
+  await witch.evaluate((el) => {
+    window.scrollBy({
+      top: el.getBoundingClientRect().top - innerHeight * 0.65,
+      behavior: "instant",
+    });
+  });
+  await expect(witch).not.toHaveAttribute("style", /rotate/);
+
+  const rotation = () =>
+    witch.evaluate((el) =>
+      Math.abs(Number(el.style.transform.match(/rotate\(([-.\d]+)deg\)/)?.[1])),
+    );
+  const resume = page.getByRole("button", { name: "Resume animation" });
+  await resume.evaluate((button) => button.click());
+  await page.clock.runFor(48);
+  const early = await rotation();
+  await page.clock.runFor(350);
+  const settled = await rotation();
+  expect(early).toBeGreaterThan(0);
+  expect(early).toBeLessThan(settled / 2);
 });
 
 test("contact validates inputs and reports delivery", async ({ page }) => {
@@ -255,12 +298,31 @@ test("project facts preserve the supplied course and feature counts", async ({
   ).toContainText("7+");
 });
 
-test("all original artwork loads from responsive local assets", async ({
+test("night-world plates and real project screenshots load locally", async ({
   page,
 }) => {
   await page.goto("/");
-  const artwork = page.locator(".hero-poster, .project-art");
-  await expect(artwork).toHaveCount(5);
+  const sky = page.locator(".night-sky-plate");
+  await expect(sky).toHaveAttribute("src", "/world/sky.webp");
+  await expect
+    .poll(() => sky.evaluate((img) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  for (const selector of [
+    ".layer-city img",
+    ".ground-ridge",
+    ".critter-corgi .frame",
+  ]) {
+    await expect
+      .poll(() =>
+        page
+          .locator(selector)
+          .first()
+          .evaluate((img) => img.complete && img.naturalWidth > 0),
+      )
+      .toBe(true);
+  }
+  const artwork = page.locator(".project-art");
+  await expect(artwork).toHaveCount(4);
   for (const img of await artwork.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect
@@ -269,7 +331,7 @@ test("all original artwork loads from responsive local assets", async ({
       )
       .toBe(true);
     expect(await img.evaluate((node) => node.currentSrc)).toMatch(
-      /\/artwork\/.*\.webp$/,
+      /\/projects\/.*\.webp$/,
     );
   }
 });

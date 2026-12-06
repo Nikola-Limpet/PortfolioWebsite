@@ -1,30 +1,26 @@
-import { FiArrowDown, FiArrowUpRight, FiArrowUp, FiPlus } from "react-icons/fi";
-import Navigation, { Monogram } from "./components/Navigation";
-import HeroScene from "./components/HeroScene";
+import {
+  FiArrowRight,
+  FiArrowUpRight,
+  FiArrowUp,
+  FiMail,
+  FiPlus,
+} from "react-icons/fi";
+import Navigation from "./components/Navigation";
+import NightScene from "./components/NightScene";
 import Work from "./components/Work";
+import Constellations from "./components/Constellations";
+import DepthSprite from "./components/DepthSprite";
 import ContactForm from "./components/ContactForm";
 import CopyEmail from "./components/CopyEmail";
+import useReveal from "./hooks/useReveal";
 import { experiences, certs, socials } from "./data";
 
-const toolkit = [
-  {
-    title: "Interfaces",
-    copy: "Thoughtful from the first interaction.",
-    tools: "React / Next.js / TypeScript / Tailwind CSS",
-  },
-  {
-    title: "Systems",
-    copy: "The thinking behind what you see.",
-    tools: "Node.js / NestJS / PostgreSQL / MongoDB",
-  },
-  {
-    title: "Infrastructure",
-    copy: "From a good idea to a working product.",
-    tools: "AWS / Docker / CI/CD / Vercel",
-  },
-];
+const awsArchitect = certs.find((cert) =>
+  cert.name.startsWith("AWS Solutions"),
+);
 
 export default function App() {
+  useReveal();
   return (
     <>
       <a className="skip-link" href="#content">
@@ -32,110 +28,92 @@ export default function App() {
       </a>
       <main id="main">
         <section className="hero" id="home" aria-labelledby="hero-title">
+          <NightScene />
           <Navigation />
-          <div className="hero-layout section-wrap">
-            <div className="hero-copy" id="content" tabIndex={-1}>
-              <p className="eyebrow hero-name">
-                <span className="status-dot" /> Nikola Limpet · Developer &
-                founder
-              </p>
-              <h1 id="hero-title">
-                Thoughtful code.
-                <br />
-                <span>Meaningful</span>
-                <br />
-                products.
-              </h1>
-              <p className="hero-description">
-                I turn complex ideas into digital experiences that feel simple.
-                Built with care, from Cambodia.
-              </p>
-              <a className="hero-cta button button-dark" href="#projects">
-                Explore my work <FiArrowDown aria-hidden="true" />
+          <div className="hero-copy section-wrap" id="content" tabIndex={-1}>
+            <h1 id="hero-title">
+              Thoughtful code.
+              <br />
+              Meaningful products.
+            </h1>
+            <p className="hero-description">
+              I&rsquo;m <strong>Nikola Limpet</strong>, a developer and founder.
+              I turn complex ideas into digital experiences that feel simple.
+              Built with care, from Cambodia.
+            </p>
+            <div className="hero-actions">
+              <a className="button button-amber" href="#projects">
+                Explore my work <FiArrowRight aria-hidden="true" />
               </a>
-              <div className="hero-footnote">
-                <span>Design meets engineering.</span>
-                <span>
-                  Scroll to discover <FiArrowDown aria-hidden="true" />
-                </span>
-              </div>
-            </div>
-            <div className="hero-artwork">
-              <HeroScene />
-              <div className="artwork-caption">
-                <span>Independent by nature.</span>
-                <span>Intentional by design.</span>
-              </div>
+              <a className="button button-outline" href="#contact">
+                <FiMail aria-hidden="true" /> Get in touch
+              </a>
             </div>
           </div>
         </section>
-        <div className="intro-strip section-wrap">
-          <span className="eyebrow">An idea, all the way to launch.</span>
-          <div>
-            <span>Product thinking</span>
-            <span>Interface design</span>
-            <span>Full stack development</span>
-          </div>
-        </div>
         <Work />
         <section className="about" id="about" aria-labelledby="about-title">
+          {/* A release witch carries a data lantern across the sky as the
+              visitor scrolls from the work into the about section. */}
+          <DepthSprite
+            className="sprite-witch"
+            name="witch-broom"
+            width={640}
+            height={385}
+            depth={0.35}
+            drift={0.85}
+            tilt={-7}
+            max={32}
+            maxNarrow={14}
+            float="glide"
+          />
           <div className="section-wrap">
-            <div className="section-topline">
-              <span>02 — A little about me</span>
-              <span>Based in Cambodia</span>
+            <DepthSprite
+              className="sprite-spellbook"
+              name="spellbook"
+              width={560}
+              height={484}
+              depth={0.28}
+              tilt={5}
+              max={48}
+              maxNarrow={12}
+            />
+            <div className="about-body" data-reveal>
+              <h2 id="about-title">
+                Thoughtful design.
+                <br />
+                <span>Solid engineering.</span>
+              </h2>
+              <p>
+                I build digital products that make everyday work simpler—from
+                property management to education. An idea, all the way to
+                launch: product thinking, interface design, and full stack
+                development.
+              </p>
+              <p className="about-identity">
+                Nikola Limpet{" "}
+                <span>Developer · Founder · Team lead · Based in Cambodia</span>
+              </p>
+              <a
+                className="text-link"
+                href="https://github.com/Nikola-Limpet"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Explore my GitHub <FiArrowUpRight aria-hidden="true" />
+              </a>
             </div>
-            <div className="about-grid">
-              <div>
-                <h2 id="about-title">
-                  A curious mind.
-                  <br />
-                  A builder
-                  <br />
-                  <span>at heart.</span>
-                </h2>
-                <div className="about-signature">
-                  <Monogram />
-                  <span>
-                    Nikola Limpet
-                    <br />
-                    <small>Based in Cambodia</small>
-                  </span>
-                </div>
-              </div>
-              <div className="about-body">
-                <p className="large-copy">
-                  Good software starts with understanding the people who use it.
-                </p>
-                <p>
-                  I'm Nikola, a full stack developer, founder, and team lead. My
-                  work brings thoughtful interfaces and dependable engineering
-                  together.
-                </p>
-                <p>
-                  From helping Cambodian landlords manage their properties to
-                  making mathematics education more accessible, I build for the
-                  people on the other side of the screen.
-                </p>
-                <a
-                  className="text-link"
-                  href="https://github.com/Nikola-Limpet"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  A look inside my GitHub <FiArrowUpRight aria-hidden="true" />
-                </a>
-              </div>
-            </div>
-            <div className="toolkit" id="skills">
-              {toolkit.map((item, i) => (
-                <div key={item.title}>
-                  <span className="toolkit-number">/ 0{i + 1}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.copy}</p>
-                  <span className="toolkit-tools">{item.tools}</span>
-                </div>
-              ))}
-            </div>
+            <Constellations credential={awsArchitect} />
+            <DepthSprite
+              className="sprite-lantern sprite-lantern-about"
+              name="potion-lantern"
+              width={220}
+              height={344}
+              depth={-0.25}
+              tilt={-6}
+              max={64}
+              float={false}
+            />
           </div>
         </section>
         <section
@@ -143,20 +121,23 @@ export default function App() {
           id="experience"
           aria-labelledby="experience-title"
         >
-          <div className="section-topline">
-            <span>03 — Experience & learning</span>
-            <span>Always a work in progress.</span>
-          </div>
           <div className="experience-layout">
-            <h2 id="experience-title">
-              Building things.
-              <br />
-              <span>
-                And growing
+            <div className="experience-heading">
+              <h2 id="experience-title">
+                Building things.
                 <br />
-                along the way.
-              </span>
-            </h2>
+                <span>And growing along the way.</span>
+              </h2>
+              <DepthSprite
+                className="sprite-cauldron"
+                name="cauldron"
+                width={400}
+                height={611}
+                depth={0.18}
+                max={26}
+                float="simmer"
+              />
+            </div>
             <div className="experience-list">
               {experiences.map((item) => (
                 <details key={item.company} className="experience-item">
@@ -202,10 +183,6 @@ export default function App() {
           aria-labelledby="contact-title"
         >
           <div className="section-wrap">
-            <div className="section-topline">
-              <span>04 — Get in touch</span>
-              <span>Your next idea starts here.</span>
-            </div>
             <div className="contact-heading">
               <h2 id="contact-title">
                 Have something
@@ -223,9 +200,8 @@ export default function App() {
             <div className="contact-grid">
               <div className="contact-intro">
                 <p>
-                  A project, a question, or an interesting idea.
-                  <br />
-                  I'd love to hear about it.
+                  A project, a question, or an interesting idea. I'd love to
+                  hear about it.
                 </p>
                 <a className="email-link" href="mailto:al9725755@gmail.com">
                   al9725755@gmail.com <FiArrowUpRight aria-hidden="true" />
@@ -244,26 +220,47 @@ export default function App() {
                     </a>
                   ))}
                 </div>
+                <DepthSprite
+                  className="sprite-crystal"
+                  name="crystal-ball"
+                  width={380}
+                  height={509}
+                  depth={0.15}
+                  max={22}
+                  float="glow"
+                />
               </div>
               <ContactForm />
             </div>
           </div>
         </section>
       </main>
-      <footer className="site-footer section-wrap">
-        <a
-          className="footer-wordmark"
-          href="#home"
-          aria-label="Nikola, back to top"
-        >
-          nikola<span>.</span>
-        </a>
-        <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} Nikola Limpet</p>
-          <span>Thoughtfully built, in Cambodia.</span>
-          <a href="#home">
-            Back to top <FiArrowUp aria-hidden="true" />
+      <footer className="site-footer">
+        <img
+          className="footer-dawn"
+          src="/world/riverfront.webp"
+          srcSet="/world/riverfront-small.webp 900w, /world/riverfront.webp 1536w"
+          sizes="100vw"
+          width="1536"
+          height="1024"
+          alt=""
+          loading="lazy"
+        />
+        <div className="footer-inner section-wrap">
+          <a
+            className="footer-wordmark"
+            href="#home"
+            aria-label="Nikola, back to top"
+          >
+            nikola<span>.</span>
           </a>
+          <div className="footer-bottom">
+            <p>© {new Date().getFullYear()} Nikola Limpet</p>
+            <span>Thoughtfully built, in Cambodia.</span>
+            <a href="#home">
+              Back to top <FiArrowUp aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </footer>
     </>

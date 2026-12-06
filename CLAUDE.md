@@ -2,10 +2,10 @@
 
 Use `corepack pnpm dev`, `corepack pnpm build`, and `corepack pnpm test` for the Vite/React application. Node.js 22.12+ is required.
 
-This is a studio portfolio with a 3D project viewer. `src/App.jsx` composes semantic page sections. `src/data/index.js` owns factual project and experience records. `src/index.css` owns the responsive ivory, charcoal, and vermilion design.
+This is a night-sky studio portfolio. `src/App.jsx` composes semantic page sections. `src/data/index.js` owns factual project and experience records. `src/index.css` owns the responsive deep-indigo, starlight, amber, and meteor-teal design. `PRODUCT.md` and `.impeccable/surfaces/src-app-jsx.md` hold the audience and the direction contract.
 
-`Studio.jsx` dynamically imports `src/lib/sculpture.js`. Keep continuous animation outside React state. Preserve pause, reduced motion, hidden-tab, offscreen, touch-scroll, keyboard, and WebGL fallback behavior. Dispose Three.js resources and all observers/listeners on unmount.
+`NightScene.jsx` creates the engine in `src/lib/nightsky.js`; critter behaviours live in `src/lib/critters.js`. Keep continuous animation outside React state, in that single requestAnimationFrame loop. Preserve pause, reduced motion, hidden-tab, offscreen throttling, touch-scroll, keyboard (the focus-only meteor button), and canvas-failure fallback behavior. `pause()` and `destroy()` must reset every transform they wrote, and unmount must remove all observers, listeners, and timers. Decorative depth sprites use `data-depth` / `data-drift` / `data-tilt` and stay `aria-hidden`.
 
-Project dialogs use native `<dialog>` with focus restoration, controlled by App so both the hero viewer and work cards can open them. Preserve keyboard access and mobile layouts. Keep real project images in `public/projects`.
+Shipping art and its prompt provenance live in `public/world/`. Source plates live in `assets/plates/`. Keep real project images in `public/projects`. Keep project disclosures accessible by keyboard and usable on mobile.
 
-Contact uses the existing EmailJS service. Never send real messages during automated tests; intercept the EmailJS endpoint. `tests/portfolio.spec.js` covers desktop/mobile functionality and axe accessibility. See README.md for commands.
+Contact uses the existing EmailJS service. Intercept EmailJS requests in automated tests. `tests/portfolio.spec.js` covers desktop and mobile behavior and axe accessibility. Playwright starts its own server on port 4173. Set `PORTFOLIO_TEST_PORT` to use another port. See README.md for commands.
