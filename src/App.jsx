@@ -1,5 +1,8 @@
 import {
-  FiArrowRight,
+  FiArrowDown,
+  FiGithub,
+  FiLinkedin,
+  FiSend,
   FiArrowUpRight,
   FiArrowUp,
   FiMail,
@@ -9,18 +12,19 @@ import Navigation from "./components/Navigation";
 import NightScene from "./components/NightScene";
 import Work from "./components/Work";
 import Constellations from "./components/Constellations";
+import FloatingCandles from "./components/FloatingCandles";
 import DepthSprite from "./components/DepthSprite";
 import ContactForm from "./components/ContactForm";
 import CopyEmail from "./components/CopyEmail";
-import useReveal from "./hooks/useReveal";
 import { experiences, certs, socials } from "./data";
 
 const awsArchitect = certs.find((cert) =>
   cert.name.startsWith("AWS Solutions"),
 );
 
+const icons = { GitHub: FiGithub, LinkedIn: FiLinkedin, Telegram: FiSend };
+
 export default function App() {
-  useReveal();
   return (
     <>
       <a className="skip-link" href="#content">
@@ -28,31 +32,60 @@ export default function App() {
       </a>
       <main id="main">
         <section className="hero" id="home" aria-labelledby="hero-title">
-          <NightScene />
-          <Navigation />
-          <div className="hero-copy section-wrap" id="content" tabIndex={-1}>
-            <h1 id="hero-title">
-              Thoughtful code.
-              <br />
-              Meaningful products.
-            </h1>
-            <p className="hero-description">
-              I&rsquo;m <strong>Nikola Limpet</strong>, a developer and founder.
-              I turn complex ideas into digital experiences that feel simple.
-              Built with care, from Cambodia.
-            </p>
-            <div className="hero-actions">
-              <a className="button button-amber" href="#projects">
-                Explore my work <FiArrowRight aria-hidden="true" />
-              </a>
-              <a className="button button-outline" href="#contact">
-                <FiMail aria-hidden="true" /> Get in touch
+          <NightScene>
+            <Navigation />
+            <div className="hero-copy section-wrap" id="content" tabIndex={-1}>
+              <div className="intro">
+                <p className="hello">Hello, I&rsquo;m</p>
+                <h1 id="hero-title">
+                  Nikola Limpet<span>.</span>
+                </h1>
+                <p className="role">
+                  Full-stack Developer <span>&amp;</span> Founder
+                </p>
+                <p className="hero-description">
+                  I build web apps and cloud systems that simplify everyday
+                  work, from property management to education.
+                </p>
+                <div className="hero-actions">
+                  <a className="button button-amber" href="#projects">
+                    Explore my work <FiArrowDown aria-hidden="true" />
+                  </a>
+                  <a className="button button-outline" href="#contact">
+                    <FiMail aria-hidden="true" /> Get in touch
+                  </a>
+                </div>
+                <div className="hero-socials">
+                  {socials.map(({ name, url }) => {
+                    const Icon = icons[name];
+                    return (
+                      <a
+                        key={name}
+                        href={url}
+                        aria-label={name}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Icon aria-hidden="true" />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="hero-foot section-wrap">
+              <span className="location">
+                <i /> Based in Cambodia
+              </span>
+              <a className="scroll-link" href="#projects">
+                <span /> Scroll to explore
               </a>
             </div>
-          </div>
+          </NightScene>
         </section>
         <Work />
         <section className="about" id="about" aria-labelledby="about-title">
+          <FloatingCandles />
           {/* A release witch carries a data lantern across the sky as the
               visitor scrolls from the work into the about section. */}
           <DepthSprite
@@ -85,10 +118,10 @@ export default function App() {
                 <span>Solid engineering.</span>
               </h2>
               <p>
-                I build digital products that make everyday work simpler—from
-                property management to education. An idea, all the way to
-                launch: product thinking, interface design, and full stack
-                development.
+                I founded JoulHub to help Cambodian landlords manage rentals,
+                invoices, and payments in Khmer and English. I also co-founded
+                CIMOC, where I worked with teachers to bring math competitions
+                online for students across all 25 provinces.
               </p>
               <p className="about-identity">
                 Nikola Limpet{" "}
@@ -122,11 +155,11 @@ export default function App() {
           aria-labelledby="experience-title"
         >
           <div className="experience-layout">
-            <div className="experience-heading">
+            <div className="experience-heading" data-reveal>
               <h2 id="experience-title">
-                Building things.
+                Experience
                 <br />
-                <span>And growing along the way.</span>
+                <span>& credentials.</span>
               </h2>
               <DepthSprite
                 className="sprite-cauldron"
@@ -140,7 +173,11 @@ export default function App() {
             </div>
             <div className="experience-list">
               {experiences.map((item) => (
-                <details key={item.company} className="experience-item">
+                <details
+                  key={item.company}
+                  className="experience-item"
+                  data-reveal="0.22"
+                >
                   <summary>
                     <span className="experience-date">{item.date}</span>
                     <span>
@@ -156,7 +193,11 @@ export default function App() {
                   </div>
                 </details>
               ))}
-              <details className="credentials" id="certifications">
+              <details
+                className="credentials"
+                id="certifications"
+                data-reveal="0.22"
+              >
                 <summary>
                   <span>Certifications</span>
                   <span>
@@ -183,7 +224,7 @@ export default function App() {
           aria-labelledby="contact-title"
         >
           <div className="section-wrap">
-            <div className="contact-heading">
+            <div className="contact-heading" data-reveal>
               <h2 id="contact-title">
                 Have something
                 <br />
@@ -235,14 +276,12 @@ export default function App() {
           </div>
         </section>
       </main>
-      <footer className="site-footer">
+      <footer className="site-footer" data-reveal="0.48">
         <img
           className="footer-dawn"
-          src="/world/riverfront.webp"
-          srcSet="/world/riverfront-small.webp 900w, /world/riverfront.webp 1536w"
-          sizes="100vw"
-          width="1536"
-          height="1024"
+          src="/world/lake.webp"
+          width="1672"
+          height="941"
           alt=""
           loading="lazy"
         />

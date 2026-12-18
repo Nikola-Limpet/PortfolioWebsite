@@ -3,16 +3,18 @@
 // outside React. `createNightSky` returns a controller with pause/resume,
 // launch and destroy so the React shell only toggles state and cleans up.
 //
-// Two canvases: `canvas` is the fixed sky behind everything (stars and ambient
-// meteors, which belong behind the hills); `fxCanvas` sits inside the hero
-// above the ground so a launched meteor visibly lands on the server rack.
+// The fixed canvas draws stars and ambient meteors. The hero effects
+// canvas draws stardust and launched meteors above the world. The pilot
+// renders into its own WebGL canvas through the flight controller.
+
+import { createStardust, drawBolt, drawSeal, WINDUP_MS } from "./stardust";
 
 const TAU = Math.PI * 2;
 const ALPHA_BUCKETS = 6;
-const TINTS = ["232,238,255", "255,214,150"];
+const TINTS = ["219,232,233", "234,201,147"];
 const BURST_MS = 420;
 const FADE_OUT_MS = 160;
-const CANVAS_PIXEL_BUDGET = 1_600_000;
+const CANVAS_PIXEL_BUDGET = 1_100_000;
 
 function sizeCanvas(context, width, height) {
   // The full-screen canvases can otherwise quadruple their fill cost on HiDPI.
@@ -54,7 +56,7 @@ export function nextMeteorDelay(elapsed, random) {
 
 // A painted streak: wide soft bloom under a thin bright core, then a head.
 function streak(ctx, m, x, y, tx, ty, alpha, core, head) {
-  const color = m.teal ? "120,240,220" : "255,196,120";
+  const color = m.teal ? "134,201,197" : "220,182,117";
   const grad = ctx.createLinearGradient(tx, ty, x, y);
   grad.addColorStop(0, `rgba(${color},0)`);
   grad.addColorStop(0.7, `rgba(${color},${0.35 * alpha})`);
@@ -70,10 +72,10 @@ function streak(ctx, m, x, y, tx, ty, alpha, core, head) {
   ctx.globalAlpha = 1;
   ctx.lineWidth = core;
   ctx.stroke();
-  ctx.globalAlpha = alpha * 0.32;
+  ctx.globalAlpha = alpha * 0.16;
   ctx.fillStyle = `rgb(${color})`;
   ctx.beginPath();
-  ctx.arc(x, y, head * 3.4, 0, TAU);
+  ctx.arc(x, y, head * 2.8, 0, TAU);
   ctx.fill();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = "rgb(255,252,240)";
@@ -91,6 +93,7 @@ export function createNightSky({
   critters = [],
   depthSelector = "[data-depth]",
   onLand,
+  flight,
   seed = 2026,
 }) {
   const ctx = canvas.getContext("2d", { alpha: true });
@@ -99,8 +102,10 @@ export function createNightSky({
   const random = mulberry32(seed);
   let width = 0;
   let height = 0;
-  let fxWidth = 0;
-  let fxHeight = 0;
+  const dust = createStardust();
+  let light = null;
+  let mouse = null;
+  let pointerDirty = false;
   let fxDirty = false;
   let rootHeight = root.offsetHeight;
   let stars = [];
@@ -112,8 +117,10 @@ export function createNightSky({
   let visible = document.visibilityState === "visible";
   let inView = true;
   let heroInView = true;
-  let last = performance.now();
+  let lastFrame = performance.now();
   let elapsed = 0;
+  let waveStart = 0;
+  let lastSky = -Infinity;
   let nextAmbient = nextMeteorDelay(0, random);
   let scrollY = window.scrollY;
   let lastScrollY = scrollY;
@@ -130,6 +137,8 @@ export function createNightSky({
   // their own rate as they cross the viewport (data-depth, data-drift,
   // data-tilt; depth and drift are fractions of the viewport).
   let depthItems = [];
+  let previews = [];
+  let reveals = [];
   let depthDirty = true;
   let lastDepthScroll = -1;
   let lastDepthSettle = -1;
@@ -174,9 +183,9 @@ export function createNightSky({
     viewportWidth = window.innerWidth;
     remeasure();
     if (fx) {
-      fxWidth = Math.max(1, fxCanvas.clientWidth);
-      fxHeight = Math.max(1, fxCanvas.clientHeight);
-      sizeCanvas(fx, fxWidth, fxHeight);
+      sizeCanvas(fx, width, height);
+      dust.clear();
+      light = null;
     }
     draw(elapsed);
   }
@@ -208,14 +217,14 @@ export function createNightSky({
   }
 
   // Launched meteors live in hero coordinates so they stay attached to the
-  // rack if the page scrolls mid-flight.
+  // pilot or rack if the page scrolls mid-flight.
   function spawnLaunched(targetX, targetY) {
     // Always enter from the upper right so the streak never crosses the
     // headline, which sits on the left of the hero.
     const top = Math.max(0, -root.getBoundingClientRect().top);
     const startX = Math.max(
-      targetX + fxWidth * 0.18,
-      fxWidth * (0.82 + random() * 0.22),
+      targetX + width * 0.18,
+      width * (0.82 + random() * 0.22),
     );
     launched.push({
       startX,
@@ -229,11 +238,48 @@ export function createNightSky({
     });
   }
 
+  function launchSpell(x, y, color) {
+    launched.push({
+      startX: light.x,
+      startY: light.y,
+      endX: x,
+      endY: y,
+      t: 0,
+      duration: WINDUP_MS + (color ? 430 : 690),
+      color,
+      spell: true,
+      teal: true,
+      landed: false,
+    });
+  }
+
   function measureDepth() {
     const els = Array.from(document.querySelectorAll(depthSelector));
     // Clear every transform first, then read every rect: one style recalc.
     for (const el of els) el.style.transform = "";
     const top = window.scrollY;
+    flight?.measure();
+    // Only descendants move. The measured anchor stays in document flow.
+    reveals = Array.from(document.querySelectorAll("[data-reveal]"), (el) => ({
+      el,
+      top: el.getBoundingClientRect().top + top,
+      range: Number(el.dataset.reveal) || 0.32,
+      offset: viewportWidth > 860 ? Number(el.dataset.delay) || 0 : 0,
+    }));
+    previews = Array.from(
+      document.querySelectorAll(".project-entry"),
+      (entry) => {
+        const image = entry.querySelector(".window");
+        const box = entry.getBoundingClientRect();
+        return {
+          image,
+          left: box.left,
+          top: box.top + top,
+          width: box.width,
+          height: image.offsetHeight,
+        };
+      },
+    );
     depthItems = [];
     for (const el of els) {
       const r = el.getBoundingClientRect();
@@ -265,20 +311,47 @@ export function createNightSky({
     }
   }
 
+  // Use the stationary article bounds. Measuring a tilted link itself would
+  // move the reference point as it rotates beneath the mouse.
+  function tiltPreviews() {
+    for (const card of previews) {
+      const x = mouse && (mouse.x - card.left) / card.width;
+      const y = mouse && (mouse.y + scrollY - card.top) / card.height;
+      if (mouse && x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+        card.image.style.setProperty("--glint-x", x.toFixed(3));
+        card.image.style.setProperty("--glint-y", y.toFixed(3));
+      } else if (card.image.style.getPropertyValue("--glint-x")) {
+        card.image.style.removeProperty("--glint-x");
+        card.image.style.removeProperty("--glint-y");
+      }
+    }
+  }
+
   // Each depth item travels from p=0 (entering at the bottom) to p=1 (leaving
   // at the top); positive depth rises faster than the page (nearer), negative
   // lags behind it (farther). Hold the outer poses so artwork extending past
   // its box (such as a lantern chain) enters without a jump.
   function updateDepth() {
-    if (
-      !depthDirty &&
-      scrollY === lastDepthScroll &&
-      settle === lastDepthSettle
-    )
-      return;
+    const scrolled =
+      depthDirty || scrollY !== lastDepthScroll || settle !== lastDepthSettle;
+    if (!scrolled && !pointerDirty) return;
+    tiltPreviews();
     depthDirty = false;
+    pointerDirty = false;
     lastDepthScroll = scrollY;
     lastDepthSettle = settle;
+    if (scrolled) {
+      // Scrub each entrance in both directions. A value of zero is fully
+      // settled, including the default when motion is paused or unavailable.
+      for (const item of reveals) {
+        const entered = 1 + (scrollY - item.top) / viewportHeight - item.offset;
+        const p = Math.max(0, Math.min(1, entered / item.range));
+        const remaining = ((1 - p) ** 2 * settle).toFixed(4);
+        if (remaining === item.remaining) continue;
+        item.remaining = remaining;
+        item.el.style.setProperty("--arrival", remaining);
+      }
+    }
     // Single-column layouts stack sprites next to copy: travel less there.
     const narrow = viewportWidth <= 860;
     const scale = narrow ? 0.4 : 1;
@@ -287,10 +360,12 @@ export function createNightSky({
         (scrollY + viewportHeight - it.top) / (viewportHeight + it.height);
       const c = Math.max(-0.15, Math.min(1.15, p)) - 0.5;
       const limit = narrow && it.maxNarrow != null ? it.maxNarrow : it.max;
-      const x = c * it.drift * scale * viewportWidth * settle;
-      const travel = -c * it.depth * scale * viewportHeight;
+      const sway = it.depth * 44 * scale;
+      const x = c * it.drift * scale * viewportWidth * settle + pointerX * sway;
+      const travel =
+        -c * it.depth * scale * viewportHeight + pointerY * sway * 0.7;
       const y = Math.max(-limit, Math.min(limit, travel)) * settle;
-      const angle = c * it.tilt * settle;
+      const angle = c * it.tilt * settle - pointerX * sway * 0.25;
       const transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${angle.toFixed(2)}deg)`;
       if (transform === it.transform) continue;
       it.transform = transform;
@@ -300,9 +375,9 @@ export function createNightSky({
 
   // Hero layers lag behind the scroll by `depth` (0 = moves with the page,
   // 1 = pinned to the viewport; negative = foreground, faster than the page)
-  // and lean away from the pointer by `sway` px. `fade` dissolves a layer
-  // over that fraction of the hero's height.
+  // and lean away from the pointer by `sway` px.
   function updateLayers(now) {
+    light = null;
     if (heroInView) {
       const y = Math.min(scrollY, rootHeight * 1.1);
       for (const layer of layers) {
@@ -310,28 +385,59 @@ export function createNightSky({
         const tx = -pointerX * sway;
         const ty = y * layer.depth * settle - pointerY * sway * 0.35;
         layer.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-        if (layer.fade) {
-          const raw = Math.max(
-            0,
-            Math.min(1, 1 - y / (rootHeight * layer.fade)),
-          );
-          const o = 1 - (1 - raw) * settle;
-          layer.el.style.opacity = o.toFixed(3);
-          // Fully faded copy must not stay clickable or focusable.
-          const gone = o < 0.04;
-          layer.el.style.visibility = gone ? "hidden" : "";
-        }
       }
       for (const critter of critters) critter.update(now, y, scrollVelocity);
+    }
+    if (flight) {
+      const waveTime = (now - waveStart) % 9400;
+      const wave = waveTime < 2200 ? Math.sin((waveTime / 2200) * Math.PI) : 0;
+      let cast = 0;
+      for (const m of launched) {
+        if (!m.spell) continue;
+        // Lift, release and recoil. Follow the crystal until release.
+        const phase = m.t / WINDUP_MS;
+        if (phase < 2)
+          cast = Math.max(cast, Math.sin((phase * Math.PI) / 2) ** 2);
+      }
+      light = flight.update(
+        now,
+        scrollY,
+        pointerX,
+        pointerY,
+        wave,
+        settle,
+        cast,
+        Math.tanh(scrollVelocity / 24),
+      );
+      // Spell cooldown follows the frame timestamp, just like the bolts.
+      // Ambient time is capped to prevent jumps after slow frames.
+      const target = flight.crossing(scrollY, lastFrame);
+      if (target && light && settle === 1 && !launched.length) {
+        launchSpell(target.x, target.y, target.color);
+      }
+      if (light) {
+        for (const m of launched) {
+          if (m.spell && m.t < WINDUP_MS) {
+            m.startX = light.x;
+            m.startY = light.y;
+          }
+        }
+      }
     }
     updateDepth();
   }
 
   function resetLayers() {
+    flight?.reset();
+    mouse = light = null;
+    dust.clear();
+    tiltPreviews();
+    for (const item of reveals) {
+      item.remaining = null;
+      item.el.style.removeProperty("--arrival");
+    }
     for (const layer of layers) {
       layer.el.style.transform = "";
-      layer.el.style.opacity = "";
-      layer.el.style.visibility = "";
     }
     for (const it of depthItems) {
       it.transform = "";
@@ -340,12 +446,14 @@ export function createNightSky({
     for (const critter of critters) critter.reset?.();
   }
 
+  // Reuse star batches rather than allocating arrays on every frame.
+  const buckets = TINTS.map(() =>
+    Array.from({ length: ALPHA_BUCKETS }, () => []),
+  );
+  const halos = [];
   function drawStars(now, shift) {
-    // Batch by tint and alpha bucket: a dozen fills instead of hundreds.
-    const buckets = TINTS.map(() =>
-      Array.from({ length: ALPHA_BUCKETS }, () => []),
-    );
-    const halos = [];
+    for (const group of buckets) for (const batch of group) batch.length = 0;
+    halos.length = 0;
     for (const s of stars) {
       const twinkle = 0.55 + 0.45 * Math.sin(now * 0.001 * s.speed + s.phase);
       // Stars drift upward with the scroll and wrap, so the night never runs out.
@@ -369,10 +477,10 @@ export function createNightSky({
       });
     });
     for (let i = 0; i < halos.length; i += 5) {
-      ctx.globalAlpha = halos[i + 3] * 0.18;
+      ctx.globalAlpha = halos[i + 3] * 0.13;
       ctx.fillStyle = `rgb(${TINTS[halos[i + 4]]})`;
       ctx.beginPath();
-      ctx.arc(halos[i], halos[i + 1], halos[i + 2] * 4, 0, TAU);
+      ctx.arc(halos[i], halos[i + 1], halos[i + 2] * 2.45, 0, TAU);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -404,44 +512,56 @@ export function createNightSky({
   const stillMeteor = { teal: true };
   function drawStillMeteor() {
     const narrow = width < 720;
-    stillMeteor.startX = width * 0.94;
+    stillMeteor.startX = width * (narrow ? 0.44 : 0.65);
     stillMeteor.startY = height * 0.02;
-    stillMeteor.endX = width * (narrow ? 0.7 : 0.74);
+    stillMeteor.endX = width * (narrow ? 0.23 : 0.46);
     stillMeteor.endY = height * (narrow ? 0.1 : 0.17);
-    drawFlight(ctx, stillMeteor, 0.62, 0.85, 2.2, 2.6);
+    drawFlight(ctx, stillMeteor, 0.62, 0.8, 1.5, 1.9);
   }
 
-  function draw(now) {
-    ctx.clearRect(0, 0, width, height);
-    const shift = scrollY * 0.12;
-    drawStars(now, shift);
-    if (paused) drawStillMeteor();
-    for (const m of meteors) {
-      const p = Math.min(1, m.t / m.duration);
-      drawFlight(ctx, m, p, Math.sin(p * Math.PI), 2.2, 2.4, -shift * 0.3);
+  function draw(now, force = true) {
+    // The distant sky can twinkle at 30 Hz while flight tracks each frame.
+    if (force || now - lastSky >= 32 || meteors.length) {
+      lastSky = now;
+      ctx.clearRect(0, 0, width, height);
+      const shift = scrollY * 0.12;
+      drawStars(now, shift);
+      if (paused) drawStillMeteor();
+      for (const m of meteors) {
+        const p = Math.min(1, m.t / m.duration);
+        drawFlight(ctx, m, p, Math.sin(p * Math.PI), 2.2, 2.4, -shift * 0.3);
+      }
     }
     drawFx();
   }
 
   function drawFx() {
     if (!fx) return;
-    if (!launched.length) {
-      if (fxDirty) fx.clearRect(0, 0, fxWidth, fxHeight);
+    if (!launched.length && !light && !dust.active) {
+      if (fxDirty) fx.clearRect(0, 0, width, height);
       fxDirty = false;
       return;
     }
     fxDirty = true;
-    fx.clearRect(0, 0, fxWidth, fxHeight);
+    fx.clearRect(0, 0, width, height);
+    fx.save();
+    fx.translate(0, -scrollY);
+    dust.draw(fx, elapsed, light);
     for (const m of launched) {
       const p = Math.min(1, m.t / m.duration);
       const after = m.t - m.duration;
       const fade =
         after <= 0 ? Math.min(1, p * 4) : Math.max(0, 1 - after / FADE_OUT_MS);
-      if (fade > 0) drawFlight(fx, m, p, fade, 3, 3.5);
+      if (m.spell) drawBolt(fx, m, fade);
+      else if (fade > 0) drawFlight(fx, m, p, fade, 3, 3.5);
       if (after > 0 && after < BURST_MS) {
-        // Impact burst: an expanding ring and a few sparks on the rack.
+        if (m.color) {
+          drawSeal(fx, m, after / BURST_MS);
+          continue;
+        }
+        // Expand a ring of sparks around the point of impact.
         const q = after / BURST_MS;
-        const color = m.teal ? "120,240,220" : "255,205,122";
+        const color = m.teal ? "134,201,197" : "224,190,134";
         fx.globalAlpha = 1 - q;
         fx.strokeStyle = `rgb(${color})`;
         fx.lineWidth = 2.5 * (1 - q) + 0.5;
@@ -465,6 +585,7 @@ export function createNightSky({
         fx.globalAlpha = 1;
       }
     }
+    fx.restore();
   }
 
   function frame(now) {
@@ -477,13 +598,19 @@ export function createNightSky({
       nextScroll === scrollY &&
       settle === 1 &&
       !launched.length &&
-      now - last < 38
+      !pointerDirty &&
+      !dust.active &&
+      now - lastFrame < 38
     ) {
       schedule();
       return;
     }
-    const dt = Math.min(64, now - last);
-    last = now;
+    // Keep the ambient animation smooth after a slow frame, but let a
+    // user-launched meteor land on time even when rendering falls behind.
+    // sync() resets lastFrame on visibility changes, excluding time offscreen.
+    const frameTime = Math.max(0, now - lastFrame);
+    const dt = Math.min(64, frameTime);
+    lastFrame = now;
     elapsed += dt;
     scrollY = nextScroll;
     if (settle < 1) {
@@ -491,9 +618,16 @@ export function createNightSky({
       settle = 1 - Math.pow(1 - t, 3);
     }
     const k = 1 - Math.pow(0.9, dt / 16.7);
-    pointerX += (aimX - pointerX) * k;
-    pointerY += (aimY - pointerY) * k;
-    scrollVelocity = scrollVelocity * 0.85 + (scrollY - lastScrollY) * 0.15;
+    if (pointerX !== aimX || pointerY !== aimY) {
+      pointerDirty = true;
+      pointerX += (aimX - pointerX) * k;
+      pointerY += (aimY - pointerY) * k;
+      if (Math.abs(aimX - pointerX) < 0.001) pointerX = aimX;
+      if (Math.abs(aimY - pointerY) < 0.001) pointerY = aimY;
+    }
+    // Keep the cape and banking consistent across display refresh rates.
+    const velocity = ((scrollY - lastScrollY) * 16.7) / Math.max(dt, 1);
+    scrollVelocity += (velocity - scrollVelocity) * (1 - Math.exp(-dt / 103));
     lastScrollY = scrollY;
     if (elapsed >= nextAmbient) {
       spawnAmbient();
@@ -501,16 +635,17 @@ export function createNightSky({
     }
     for (const m of meteors) m.t += dt;
     for (const m of launched) {
-      m.t += dt;
+      m.t += frameTime;
       if (!m.landed && m.t >= m.duration) {
         m.landed = true;
-        onLand?.({ x: m.endX, y: m.endY });
+        if (!m.color) onLand?.({ x: m.endX, y: m.endY });
       }
     }
     meteors = meteors.filter((m) => m.t < m.duration);
     launched = launched.filter((m) => m.t < m.duration + BURST_MS);
     updateLayers(elapsed);
-    draw(elapsed);
+    if (fx) dust.update(elapsed, scrollY, light, mouse);
+    draw(elapsed, false);
     schedule();
   }
 
@@ -523,7 +658,7 @@ export function createNightSky({
     if (shouldRun === running) return;
     running = shouldRun;
     if (running) {
-      last = performance.now();
+      lastFrame = performance.now();
       schedule();
     } else if (raf) {
       cancelAnimationFrame(raf);
@@ -540,17 +675,31 @@ export function createNightSky({
   }
 
   function onPointer(event) {
-    if (event.pointerType !== "mouse") return;
+    if (paused || !visible) return;
+    if (event.type === "pointermove" && event.pointerType !== "mouse") {
+      onPointerLeave();
+      return;
+    }
+    if (!mouse) dust.startCursor(event.clientX, event.clientY + scrollY);
+    mouse = { x: event.clientX, y: event.clientY };
+    pointerDirty = true;
     aimX = (event.clientX / viewportWidth) * 2 - 1;
     aimY = (event.clientY / viewportHeight) * 2 - 1;
   }
   function onPointerLeave() {
+    mouse = null;
+    dust.endCursor();
+    pointerDirty = true;
     aimX = 0;
     aimY = 0;
   }
 
   const onVisibility = () => {
     visible = document.visibilityState === "visible";
+    if (!visible) {
+      onPointerLeave();
+      dust.clear();
+    }
     sync();
   };
   const observer = new IntersectionObserver(
@@ -567,6 +716,9 @@ export function createNightSky({
   // Page height changes (lazy images, filters, open details) only move the
   // depth items; they must not reallocate the canvases.
   const pageObserver = new ResizeObserver(remeasure);
+  // Filters can replace cards without changing the page height.
+  const projects = document.querySelector(".project-list");
+  const projectObserver = new MutationObserver(remeasure);
 
   resize();
   observer.observe(canvas);
@@ -574,18 +726,36 @@ export function createNightSky({
   resizeObserver.observe(canvas);
   resizeObserver.observe(root);
   pageObserver.observe(document.body);
+  if (projects) projectObserver.observe(projects, { childList: true });
   document.addEventListener("visibilitychange", onVisibility);
   document.documentElement.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("pointermove", onPointer, { passive: true });
+  window.addEventListener("wheel", onPointer, { passive: true });
+  window.addEventListener("blur", onPointerLeave);
   window.addEventListener("scroll", onScroll, { passive: true });
   updateLayers(0);
   sync();
 
   return {
+    cast(x, y) {
+      // Retain the meteor when the pilot is offscreen or WebGL is unavailable.
+      if (
+        paused ||
+        !light ||
+        light.y < scrollY ||
+        light.y > scrollY + height ||
+        light.opacity < 0.2
+      )
+        return false;
+      if (launched.filter((m) => !m.landed).length >= 3) return false;
+      launchSpell(x, y);
+      return true;
+    },
     /** Launch a meteor at a point in hero coordinates. */
     launch(targetX, targetY) {
       // At most three deploys in flight: rapid clicks cannot stack streaks.
       if (paused || launched.filter((m) => !m.landed).length >= 3) return false;
+      waveStart = elapsed;
       spawnLaunched(targetX, targetY);
       schedule();
       return true;
@@ -619,14 +789,19 @@ export function createNightSky({
       observer.disconnect();
       resizeObserver.disconnect();
       pageObserver.disconnect();
+      projectObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       document.documentElement.removeEventListener(
         "pointerleave",
         onPointerLeave,
       );
       window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("wheel", onPointer);
+      window.removeEventListener("blur", onPointerLeave);
       window.removeEventListener("scroll", onScroll);
       resetLayers();
+      // React reuses this canvas when the system motion preference changes.
+      fx?.clearRect(0, 0, width, height);
       meteors = [];
       launched = [];
       stars = [];

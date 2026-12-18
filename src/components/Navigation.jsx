@@ -5,12 +5,12 @@ export function Monogram() {
   return (
     <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
       <path
-        d="M5 30V6h6l14 24h6V6"
+        d="M3 30V6h6l18 24h6V6"
         stroke="currentColor"
-        strokeWidth="4"
+        strokeWidth="5"
         strokeLinejoin="round"
       />
-      <path d="M5 30 31 6" stroke="currentColor" strokeWidth="1" opacity=".5" />
+      <path d="M4 29 32 7" stroke="currentColor" strokeWidth="2.4" />
     </svg>
   );
 }
@@ -42,6 +42,9 @@ export default function Navigation() {
           nikola<span className="brand-dot">.</span>
         </span>
       </a>
+      <a className="nav-contact" href="#contact" onClick={() => setOpen(false)}>
+        Let's talk <FiArrowUpRight aria-hidden="true" />
+      </a>
       <button
         className="menu-toggle"
         type="button"
@@ -58,19 +61,15 @@ export default function Navigation() {
         aria-label="Main navigation"
         className={open ? "is-open" : ""}
       >
-        <a href="#projects" onClick={() => setOpen(false)}>
-          Work <span>04</span>
-        </a>
-        <a href="#about" onClick={() => setOpen(false)}>
-          About
-        </a>
-        <a
-          className="nav-contact"
-          href="#contact"
-          onClick={() => setOpen(false)}
-        >
-          Let's talk <FiArrowUpRight aria-hidden="true" />
-        </a>
+        {["Home", "Work", "About", "Experience"].map((label) => (
+          <a
+            key={label}
+            href={label === "Work" ? "#projects" : `#${label.toLowerCase()}`}
+            onClick={() => setOpen(false)}
+          >
+            {label}
+          </a>
+        ))}
       </nav>
     </header>
   );

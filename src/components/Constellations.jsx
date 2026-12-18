@@ -93,7 +93,7 @@ export default function Constellations({ credential }) {
             <li
               className={`constellation constellation-${id}`}
               key={id}
-              data-reveal
+              data-reveal="0.5"
             >
               <svg
                 className="constellation-figure"
